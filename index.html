@@ -42,7 +42,10 @@ button:disabled{opacity:.6;cursor:wait}.sw{min-height:38px}.big{min-width:130px}
 canvas{border:1px solid #edc6a343;box-shadow:0 18px 30px #0004}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr);gap:14px}.stage{position:static;background:transparent}.swatch-caption{margin:0 0 8px}aside{padding:14px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
-</style></head>
+</style><style>
+#colour-locks{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:5px;margin-top:8px}#colour-locks button{font:11px monospace;min-height:40px;padding:5px 1px;border-top:5px solid var(--ink)}#colour-locks [aria-pressed=true]{background:#ffdc91;color:#291f19}#colour-locks [aria-pressed=true]:after{content:' ✓'}#lock-info{font-size:12px;line-height:1.45;margin-top:6px}
+</style>
+</head>
 <body>
 <noscript><p style="padding:24px">É necessário activar o JavaScript.</p></noscript>
 <main>
@@ -50,7 +53,8 @@ canvas{border:1px solid #edc6a343;box-shadow:0 18px 30px #0004}
 <div class="stage"><div class="swatch-caption">DANIELPRO / TEXTILE STUDIO <span>01</span></div><canvas id="cv" width="1200" height="800" role="img" aria-label="Capulana"></canvas></div>
 <aside>
 <section><div class="row"><button class="big on" id="rnd" data-t="rnd"></button><button class="big" id="dl" data-t="dl"></button></div></section>
-<section><h2 data-t="colors"></h2><div class="row" id="cols"></div><div class="row" id="pals" style="margin-top:8px"></div></section>
+<section><h2 data-t="colors"></h2><div class="row" id="cols"></div>
+      <div id="colour-locks"></div><div id="lock-info"></div><div class="row" id="pals" style="margin-top:8px"></div></section>
 <section><h2 data-t="motif"></h2><div class="row" id="motifs"></div></section>
 <section><h2 data-t="layout"></h2><div class="row" id="layouts"></div></section>
 <section><h2 data-t="border"></h2><div class="row" id="borders"></div></section>
@@ -123,16 +127,30 @@ function loop0(now){
 function group(id,key,names){
   $(id).replaceChildren(...names.map((n,i)=>{const e=document.createElement('button');e.textContent=n;e.className=S[key]===i?'on':'';e.setAttribute('aria-pressed',String(S[key]===i));e.onclick=()=>{S[key]=i;ui()};return e}));
 }
+const held = new Set();
+function varyPalette(next){
+  S.c=next.map((colour,i)=>held.has(i)?S.c[i]:colour);
+}
 function ui(){
-  const t=T[lang];document.documentElement.lang=lang==='pt'?'pt-MZ':'en';
+  const t=T[lang];
+  const en=lang==='en';
+  $('#lock-info').textContent=en?'Pin colours to keep them when changing palettes or shuffling.':'Fixa cores para as manter ao trocar de paleta ou sortear.';
+  $('#colour-locks').replaceChildren(...S.c.map((c,i)=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=c;b.style.setProperty('--ink',c);
+    b.setAttribute('aria-label',(en?'Pin ':'Fixar ')+c);
+    b.setAttribute('aria-pressed',held.has(i));
+    b.onclick=()=>{held.has(i)?held.delete(i):held.add(i);ui();$('#colour-locks').children[i].focus()};
+    return b;
+  }));document.documentElement.lang=lang==='pt'?'pt-MZ':'en';
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);
   $('#lang').textContent=lang==='pt'?'EN':'PT';$('#txt').placeholder=t.ph;$('#anim').classList.toggle('on',S.anim);
   group('#motifs','m',t.m);group('#layouts','l',t.l);group('#borders','b',t.b);
-  $('#cols').replaceChildren(...S.c.map((c,i)=>{const e=document.createElement('input');e.type='color';e.className='sw';e.value=c;e.setAttribute('aria-label',t.colors+' '+(i+1));e.oninput=()=>S.c[i]=e.value;return e}));
-  $('#pals').replaceChildren(...PALS.map((p,i)=>{const e=document.createElement('button');e.className='sw';e.style.background=`conic-gradient(${p[0]} 25%,${p[1]} 0 50%,${p[2]} 0 75%,${p[3]} 0)`;e.setAttribute('aria-label','Paleta '+(i+1));e.onclick=()=>{S.c=[...p];ui()};return e}));
+  $('#cols').replaceChildren(...S.c.map((c,i)=>{const e=document.createElement('input');e.type='color';e.className='sw';e.value=c;e.setAttribute('aria-label',t.colors+' '+(i+1));e.oninput=()=>{S.c[i]=e.value;const key=$('#colour-locks').children[i];key.textContent=e.value;key.style.setProperty('--ink',e.value);key.setAttribute('aria-label',(en?'Pin ':'Fixar ')+e.value)};return e}));
+  $('#pals').replaceChildren(...PALS.map((p,i)=>{const e=document.createElement('button');e.className='sw';e.style.background=`conic-gradient(${p[0]} 25%,${p[1]} 0 50%,${p[2]} 0 75%,${p[3]} 0)`;e.setAttribute('aria-label','Paleta '+(i+1));e.onclick=()=>{varyPalette(p);ui()};return e}));
 }
 const R=n=>Math.floor(Math.random()*n);
-$('#rnd').onclick=()=>{S.c=[...PALS[R(PALS.length)]];if(Math.random()<.5)[S.c[0],S.c[3]]=[S.c[3],S.c[0]];S.m=R(M.length);S.l=R(3);S.b=R(3);S.s=90+R(100);$('#size').value=S.s;ui()};
+$('#rnd').onclick=()=>{const next=[...PALS[R(PALS.length)]];if(Math.random()<.5)[next[0],next[3]]=[next[3],next[0]];varyPalette(next);S.m=R(M.length);S.l=R(3);S.b=R(3);S.s=90+R(100);$('#size').value=S.s;ui()};
 $('#size').oninput=e=>S.s=+e.target.value;
 $('#txt').oninput=e=>S.txt=e.target.value;
 $('#anim').onclick=()=>{S.anim=!S.anim;ui()};
