@@ -45,6 +45,13 @@ canvas{border:1px solid #edc6a343;box-shadow:0 18px 30px #0004}
 </style><style>
 #colour-locks{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:5px;margin-top:8px}#colour-locks button{font:11px monospace;min-height:40px;padding:5px 1px;border-top:5px solid var(--ink)}#colour-locks [aria-pressed=true]{background:#ffdc91;color:#291f19}#colour-locks [aria-pressed=true]:after{content:' ✓'}#lock-info{font-size:12px;line-height:1.45;margin-top:6px}
 </style>
+<style>
+
+.stage{border-radius:20px;background:linear-gradient(140deg,#392415,#201812);padding:clamp(8px,1.4vw,20px);border:1px solid #d1965438;box-shadow:0 20px 65px #100a0666}#cv{display:block;max-width:100%;height:auto;border-radius:8px;box-shadow:0 5px 18px #0004}aside{background:#211916;border-radius:18px;padding:16px}aside .row{gap:7px}aside button{min-height:36px}#cols input{cursor:pointer}#colour-locks button[aria-pressed=true]{outline:2px solid #ffca42}#rnd,#dl{min-height:46px}#pals button:hover{outline:2px solid #ffca42}
+:is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid var(--accent,#879efa);outline-offset:3px}
+@media(pointer:coarse){button:not(.cell){min-height:40px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,input{transition:none!important}}
+</style>
 </head>
 <body>
 <noscript><p style="padding:24px">É necessário activar o JavaScript.</p></noscript>
