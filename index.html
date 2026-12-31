@@ -52,6 +52,9 @@ canvas{border:1px solid #edc6a343;box-shadow:0 18px 30px #0004}
 @media(pointer:coarse){button:not(.cell){min-height:40px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,input{transition:none!important}}
 </style>
+<style>
+#gallery-status{font:500 .9rem/1.4 system-ui;margin:8px 0}#gallery-status:empty{display:none}#gal>span{display:inline-flex;align-items:center;gap:4px}#gal button{min-height:38px}aside button:focus-visible,aside input:focus-visible{outline:3px solid currentColor;outline-offset:3px}#gal img{display:block;border-radius:6px}#dl:disabled{opacity:.65;cursor:wait}@media(max-width:650px){aside button{min-height:40px}#txt{font-size:16px}}
+</style>
 </head>
 <body>
 <noscript><p style="padding:24px">É necessário activar o JavaScript.</p></noscript>
@@ -166,6 +169,7 @@ $('#dl').onclick=()=>{
   const c=document.createElement('canvas');c.width=3600;c.height=2400;
   const x=c.getContext('2d');x.scale(3,3);draw(x,time);
   c.toBlob(bl=>{const u=URL.createObjectURL(bl),e=document.createElement('a');e.href=u;e.download='capulana.png';document.body.append(e);e.click();e.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)},'image/png');
+
 };
 let loop=loop0;requestAnimationFrame(n=>loop(n));
 
@@ -220,11 +224,31 @@ sec('<div class="row"><button id="save" data-t="save"></button><button id="link"
 let hist=[snap()],hi=0;
 function push(){const s=snap();if(s===hist[hi])return;hist=hist.slice(0,++hi);hist.push(s);if(hist.length>60){hist.shift();hi--}}
 function step(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;load(hist[hi]);ui()}
-const getG=()=>{try{return JSON.parse(localStorage.getItem('cap-gal'))||[]}catch{return[]}};
-const setG=v=>{try{localStorage.setItem('cap-gal',JSON.stringify(v))}catch{}};
+const notice=document.createElement('p');
+notice.setAttribute('role','status');
+notice.id='gallery-status';
+$('#gal').before(notice);
+function tell(pt,en){notice.textContent=lang==='en'?en:pt}
+function getG(){
+  try {
+    const v=JSON.parse(localStorage.getItem('cap-gal')||'[]');
+    if(Array.isArray(v))return v.filter(it=>it&&typeof it.s==='string'&&typeof it.t==='string');
+  }catch{}
+  tell('Galeria indisponível. Exporta o PNG para guardar o trabalho.','Gallery unavailable. Export a PNG to keep your work.');
+  return [];
+}
+const setG=v=>{
+  try{localStorage.setItem('cap-gal',JSON.stringify(v));return true}
+  catch{tell('Não foi possível guardar. Exporta o PNG.','Could not save. Export a PNG.');return false}
+};
 function gallery(){
   $('#gal').replaceChildren(...getG().map((it,i)=>{const w=document.createElement('span'),o=document.createElement('button'),x=document.createElement('button'),im=new Image();
-    im.src=it.t;im.width=96;im.alt='';o.style.padding='2px';o.append(im);o.onclick=()=>{load(it.s);push();ui()};x.textContent='✕';x.setAttribute('aria-label','✕');x.onclick=()=>{const v=getG();v.splice(i,1);setG(v);gallery()};w.append(o,x);return w}));
+    im.src=it.t;im.width=96;im.alt=(lang==='en'?'Open design ':'Abrir padrão ')+(i+1);o.style.padding='2px';o.append(im);o.onclick=()=>{load(it.s);push();ui()};x.textContent='✕';x.setAttribute('aria-label',(lang==='en'?'Remove design ':'Remover padrão ')+(i+1));
+    x.onclick=()=>{
+      if(!confirm(lang==='en'?'Remove this design from the gallery?':'Remover este padrão da galeria?'))return;
+      const v=getG();v.splice(i,1);
+      if(setG(v)){tell('Padrão removido.','Design removed.');gallery()}
+    };w.append(o,x);return w}));
 }
 const baseUi=ui;
 ui=function(){
@@ -236,12 +260,14 @@ ui=function(){
 $('#fab').onclick=()=>{S.fab=!S.fab;ui();push()};$('#wind').onclick=()=>{S.wind=!S.wind;ui()};
 $('#rot').oninput=e=>S.rot=+e.target.value;$('#un').onclick=()=>step(-1);$('#re').onclick=()=>step(1);
 aside.addEventListener('click',e=>{if(!['un','re','dl','save','link'].includes(e.target.id))setTimeout(push)});aside.addEventListener('change',()=>setTimeout(push));
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.target.id!=='txt'){if(e.key==='z'){e.preventDefault();step(-1)}if(e.key==='y'){e.preventDefault();step(1)}}});
-$('#save').onclick=()=>{const c=document.createElement('canvas');c.width=192;c.height=128;const x=c.getContext('2d');x.scale(.16,.16);draw(x,time);const v=getG();v.unshift({s:snap(),t:c.toDataURL('image/jpeg',.8)});setG(v.slice(0,12));gallery()};
-$('#link').onclick=async()=>{location.hash=encodeURIComponent(snap());try{await navigator.clipboard.writeText(location.href);$('#link').textContent=T[lang].copied}catch{}setTimeout(ui,1500)};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.target.id!=='txt'){if(e.key.toLowerCase()==='z'){e.preventDefault();step(e.shiftKey?1:-1)}else if(e.key.toLowerCase()==='y'){e.preventDefault();step(1)}}});
+$('#save').onclick=()=>{const c=document.createElement('canvas');c.width=192;c.height=128;const x=c.getContext('2d');x.scale(.16,.16);draw(x,time);const v=getG();v.unshift({s:snap(),t:c.toDataURL('image/jpeg',.8)});if(v.length>12&&!confirm(lang==='en'?'Gallery full. Replace the oldest design?':'Galeria cheia. Substituir o padrão mais antigo?'))return;
+if(setG(v.slice(0,12))){gallery();tell('Guardado na galeria.','Saved to gallery.')} };
+$('#link').onclick=async()=>{location.hash=encodeURIComponent(snap());try{await navigator.clipboard.writeText(location.href);$('#link').textContent=T[lang].copied}catch{prompt(lang==='en'?'Copy link':'Copiar ligação',location.href)}setTimeout(ui,1500)};
 $('#dl').onclick=()=>{
   const [w,h]=[[3600,2400],[6000,4000],[3000,3000],[1440,3120]][$('#fmt').selectedIndex]||[3600,2400];
   const button=$('#dl');if(button.disabled)return;button.disabled=true;button.textContent=lang==='en'?'Preparing PNG…':'A preparar PNG…';
+  try {
   const pano=document.createElement('canvas');const k=Math.max(w,h)/1200;const vertical=h>w;
   pano.width=1200*k;pano.height=800*k;const x=pano.getContext('2d');x.scale(k,k);draw(x,time);
   const c=document.createElement('canvas');c.width=w;c.height=h;const o=c.getContext('2d');
@@ -249,6 +275,10 @@ $('#dl').onclick=()=>{
   else if(w===h){o.fillStyle=S.c[3];o.fillRect(0,0,w,h);o.drawImage(pano,0,(h-w*2/3)/2,w,w*2/3)}
   else o.drawImage(pano,0,0,w,h);
   c.toBlob(bl=>{button.disabled=false;button.textContent=T[lang].dl;if(!bl){alert(lang==='en'?'PNG export failed. Try a smaller format.':'Não foi possível exportar. Experimente um formato menor.');return;}const u=URL.createObjectURL(bl),e=document.createElement('a');e.href=u;e.download=`capulana-${w}x${h}.png`;document.body.append(e);e.click();e.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)},'image/png');
+  }catch{
+    button.disabled=false;button.textContent=T[lang].dl;
+    tell('Exportação falhou. Escolhe um formato menor.','Export failed. Choose a smaller format.');
+  }
 };
 try{if(location.hash.length>1&&load(decodeURIComponent(location.hash.slice(1)))){hist=[snap()];hi=0}}catch{};
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)S.anim=false;
